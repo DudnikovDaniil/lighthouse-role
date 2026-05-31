@@ -1,0 +1,52 @@
+---
+- name: Install nginx and git
+  apt:
+    name:
+      - nginx
+      - git
+    state: present
+    update_cache: yes
+
+- name: Create lighthouse directory
+  file:
+    path: /var/www/lighthouse
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: '0755'
+
+- name: Configure Git safe directory
+  git_config:
+    name: safe.directory
+    scope: global
+    value: /var/www/lighthouse
+
+- name: Clone Lighthouse repository
+  git:
+    repo: "{{ lighthouse_repo }}"
+    dest: /var/www/lighthouse
+    version: "{{ lighthouse_version }}"
+    force: yes
+    accept_hostkey: yes
+
+- name: Deploy nginx config
+  template:
+    src: lighthouse.conf.j2
+    dest: /etc/nginx/sites-available/lighthouse.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart nginx
+
+- name: Enable Lighthouse site
+  file:
+    src: /etc/nginx/sites-available/lighthouse.conf
+    dest: /etc/nginx/sites-enabled/lighthouse.conf
+    state: link
+  notify: restart nginx
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: restart nginx
